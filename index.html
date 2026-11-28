@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>窗边 · Flip Clock</title>
+  <meta name="description" content="一座放在窗边的 3D 翻页钟。窗外是你所在城市此刻的天气。">
+  <meta name="theme-color" content="#0d1430">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='4' width='26' height='24' rx='5' fill='%2326282c'/%3E%3Crect x='3' y='15.4' width='26' height='1.2' fill='%23050506'/%3E%3Ctext x='16' y='23.5' font-family='Arial' font-weight='700' font-size='17' fill='%23ece5d8' text-anchor='middle'%3E9%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-material="graphite">
+  <div class="sky" aria-hidden="true"></div>
+  <canvas id="weather" aria-hidden="true"></canvas>
+  <div class="flash" id="flash" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <main class="stage" id="stage">
+    <div class="floor-shadow" id="floorShadow" aria-hidden="true"></div>
+    <div class="rig" id="rig">
+      <div class="object" id="object" role="button" tabindex="0" aria-label="翻转时钟，查看天气详情">
+        <div class="slices" id="slices" aria-hidden="true"></div>
+
+        <section class="face front" aria-label="当前时间">
+          <div class="sheen" aria-hidden="true"></div>
+          <div class="tray">
+            <div class="cards">
+              <div class="card big" id="hours"><span class="meridiem" id="meridiem"></span></div>
+              <div class="card big" id="minutes"></div>
+              <div class="aside">
+                <div class="mini" id="mini" aria-live="polite">
+                  <span class="mini-icon" id="miniIcon"></span>
+                  <span class="mini-temp" id="miniTemp">--°</span>
+                </div>
+                <div class="card small" id="seconds"></div>
+              </div>
+            </div>
+            <div class="board" id="board" role="status"></div>
+          </div>
+        </section>
+
+        <section class="face back" aria-label="天气详情">
+          <div class="sheen" aria-hidden="true"></div>
+          <div class="forecast" id="forecast">
+            <p class="fc-empty">正在读取天气…</p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="hud">
+    <div class="date">
+      <span class="date-main" id="dateMain"></span>
+      <span class="date-sub" id="dateSub">正在定位…</span>
+    </div>
+    <div class="tools" role="toolbar" aria-label="时钟控制">
+      <button class="tool" id="flipBtn" title="翻面（T）" aria-label="翻面">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.7"/><path d="M20 4v4.7h-4.7"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15.3"/><path d="M4 20v-4.7h4.7"/></svg>
+      </button>
+      <button class="tool" id="settingsBtn" title="设置" aria-label="设置" aria-expanded="false" aria-controls="panel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+      </button>
+      <button class="tool" id="fullBtn" title="全屏（F）" aria-label="全屏">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      </button>
+    </div>
+  </footer>
+
+  <aside class="panel" id="panel" hidden aria-label="设置">
+    <div class="row">
+      <span class="lbl">材质</span>
+      <div class="seg" data-key="material">
+        <button data-v="graphite">石墨</button><button data-v="porcelain">瓷白</button><button data-v="frost">霜玻璃</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="lbl">时制</span>
+      <div class="seg" data-key="h12">
+        <button data-v="false">24 小时</button><button data-v="true">12 小时</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="lbl">秒</span>
+      <div class="seg" data-key="seconds">
+        <button data-v="true">显示</button><button data-v="false">隐藏</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="lbl">翻页声</span>
+      <div class="seg" data-key="sound">
+        <button data-v="false">关</button><button data-v="true">开</button>
+      </div>
+    </div>
+    <div class="row stack">
+      <span class="lbl">窗外</span>
+      <div class="seg wrap" data-key="preview">
+        <button data-v="live">实时天气</button><button data-v="clear">晴</button><button data-v="clouds">多云</button><button data-v="rain">雨</button><button data-v="storm">雷雨</button><button data-v="snow">雪</button><button data-v="fog">雾</button>
+      </div>
+    </div>
+    <div class="row stack">
+      <span class="lbl">位置</span>
+      <form class="search" id="searchForm" autocomplete="off">
+        <input id="searchInput" type="search" placeholder="搜索城市，例如 京都" aria-label="搜索城市">
+        <button type="submit">搜索</button>
+      </form>
+      <ul class="results" id="results"></ul>
+      <div class="loc-actions">
+        <button class="link" id="preciseBtn">使用精确位置</button>
+        <button class="link" id="autoBtn">按网络自动定位</button>
+      </div>
+      <p class="loc-status" id="locStatus"></p>
+    </div>
+    <p class="keys"><kbd>F</kbd>全屏 <kbd>T</kbd>翻面 <kbd>M</kbd>换材质 <kbd>W</kbd>换天气</p>
+  </aside>
+
+  <script src="js/sound.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/flip.js"></script>
+  <script src="js/weather.js"></script>
+  <script src="js/scene.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
