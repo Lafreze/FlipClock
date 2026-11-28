@@ -41,7 +41,7 @@
   const minutes = new FC.FlipCard($('#minutes'), { duration: reduce ? 240 : 760 });
   const seconds = new FC.FlipCard($('#seconds'), { duration: reduce ? 200 : 600, soundVolume: 0.55 });
   const board = new FC.Board($('#board'), 20);
-  const scene = new FC.Scene($('#weather'));
+  const scene = new FC.Scene($('#weather'), $('#front'));
   if (params.get('hour')) {
     const d = new Date();
     const h = parseFloat(params.get('hour'));
@@ -62,17 +62,20 @@
     }
     const t = { h: settings.h12 ? String(h) : pad(h), m: pad(d.getMinutes()), s: pad(d.getSeconds()), mer };
     const first = !last.m;
-    if (t.h !== last.h) hours.set(t.h, { instant: first });
-    if (t.m !== last.m) minutes.set(t.m, { instant: first });
+    if (!introBusy) {
+      if (t.h !== last.h) hours.set(t.h, { instant: first });
+      if (t.m !== last.m) minutes.set(t.m, { instant: first });
+    }
     if (t.s !== last.s && settings.seconds) seconds.set(t.s, { instant: first });
     if (t.mer !== last.mer) $('#meridiem').textContent = t.mer;
-    if (t.m !== last.m) updateDate(d);
     last = t;
   }
-  const WEEK = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
-  function updateDate(d) {
-    $('#dateMain').textContent = `${d.getMonth() + 1}月${d.getDate()}日  ${WEEK[d.getDay()]}`;
-  }
+  const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  const dateLine = () => {
+    const d = new Date();
+    return board.compose(`${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`, String(d.getFullYear()));
+  };
 
   /* Weather ------------------------------------------------------------------ */
   let data = null;
@@ -93,10 +96,13 @@
     return { kind: desc.kind, intensity, cloud: c.cloud_cover ?? 50, en: desc.en, zh: desc.zh, isDay: !!c.is_day };
   }
 
+  let sceneStarted = false;
   function applyScene() {
     const live = liveWeather();
     const pre = FC.PRESETS[settings.preview];
     const w = pre || live || { kind: 'clear', intensity: 0, cloud: 20 };
+    if (!sceneStarted && w.kind === 'snow') snow = 0.4 + w.intensity * 0.6; // already snowing when you arrive
+    if (data || pre) sceneStarted = true;
     scene.setWeather({
       kind: w.kind,
       intensity: w.intensity,
@@ -119,7 +125,7 @@
   function buildMessages() {
     const placeName = (place && (place.name || place.nameZh)) || 'HERE';
     if (!data) {
-      messages = [board.compose(placeName, ''), board.compose('NO WEATHER DATA', '')];
+      messages = [board.compose(placeName, ''), dateLine(), board.compose('NO WEATHER DATA', '')];
       return;
     }
     const c = data.current;
@@ -135,6 +141,7 @@
     else sunMsg = board.compose('SUNRISE', fmtTime(d.sunrise[di + 1] || rise + 86400));
     messages = [
       board.compose(placeName, deg(c.temperature_2m)),
+      dateLine(),
       board.compose(desc.en, `H${Math.round(d.temperature_2m_max[di])} L${Math.round(d.temperature_2m_min[di])}`),
       board.compose('FEELS LIKE', deg(c.apparent_temperature)),
       sunMsg,
@@ -194,16 +201,12 @@
   function updateSub() {
     const name = (place && (place.nameZh || place.name)) || '';
     if (!data) {
-      $('#dateSub').textContent = name ? `${name}，天气暂不可用` : '天气暂不可用';
+      $('#locCurrent').textContent = name ? `当前位置：${name}，天气暂不可用` : '天气暂不可用';
       return;
     }
-    const pre = FC.PRESETS[settings.preview];
     const live = liveWeather();
-    const d = new Date();
-    const suffix = pre ? `，窗外预览：${pre.zh}` : '';
-    $('#dateSub').textContent = `${name}  ${live.zh} ${deg(data.current.temperature_2m)}${suffix}`;
+    $('#locCurrent').textContent = `当前位置：${name}，${live.zh} ${deg(data.current.temperature_2m)}`;
     $('#miniTemp').textContent = deg(data.current.temperature_2m);
-    void d;
   }
 
   function applyData() {
@@ -244,14 +247,15 @@
   const rig = $('#rig');
   const object = $('#object');
   const shadow = $('#floorShadow');
-  let target = { x: 4, y: 0 },
-    cur = { x: 4, y: 0 },
+  const BASE_X = 7; // look slightly down onto the clock, so its top (and any snow) shows
+  let target = { x: BASE_X, y: 0 },
+    cur = { x: BASE_X, y: 0 },
     lastMove = -1e9;
   addEventListener('pointermove', (e) => {
     wake();
     if (e.pointerType === 'touch' || reduce) return;
     target.y = (e.clientX / innerWidth - 0.5) * 26;
-    target.x = 4 - (e.clientY / innerHeight - 0.5) * 16;
+    target.x = BASE_X - (e.clientY / innerHeight - 0.5) * 14;
     lastMove = performance.now();
   });
   document.addEventListener('pointerleave', () => (lastMove = -1e9));
@@ -261,28 +265,85 @@
     const dt = (now - lastT) / 1000;
     lastT = now;
     if (now - lastMove > 5000 && !reduce) {
-      target.y = Math.sin(now / 5600) * 7;
-      target.x = 4 + Math.sin(now / 7900) * 2.5;
+      target.y = Math.sin(now / 5600) * 8;
+      target.x = BASE_X + Math.sin(now / 7900) * 2.5;
     }
     const k = 1 - Math.pow(0.0015, Math.min(dt, 0.1));
     cur.x += (target.x - cur.x) * k;
     cur.y += (target.y - cur.y) * k;
     rig.style.transform = `rotateX(${cur.x.toFixed(2)}deg) rotateY(${cur.y.toFixed(2)}deg)`;
-    shadow.style.transform = `translateY(calc(var(--u) * 25)) translateX(calc(var(--u) * ${(-cur.y * 0.35).toFixed(2)})) scaleX(${(1 - Math.abs(cur.y) / 160).toFixed(3)})`;
+    const sunShift = (0.5 - scene.sunPos.x) * 16 * scene.sunPos.vis * (0.3 + scene.light);
+    shadow.style.transform = `translateY(calc(var(--u) * 25)) translateX(calc(var(--u) * ${(-cur.y * 0.35 + sunShift).toFixed(2)})) scaleX(${(1 - Math.abs(cur.y) / 160).toFixed(3)})`;
+    shadow.style.opacity = (0.45 + scene.light * 0.45).toFixed(3);
 
+    scene.setParallax(cur.y, cur.x - BASE_X);
+    if (++frameNo % 3 === 0) readHousing();
+    updateSnow(dt);
     scene.frame(dt);
     // the housing catches light from wherever the sun or moon sits in the window
     const sp = scene.sunPos;
-    const rs = document.documentElement.style;
     rs.setProperty('--lx', (sp.x * 100 - cur.y * 2.2).toFixed(1) + '%');
     rs.setProperty('--ly', (sp.y * 100 - 55 + cur.x * 2.5).toFixed(1) + '%');
     rs.setProperty('--flash', scene.flash.toFixed(3));
-    flashEl.style.opacity = (scene.flash * 0.55).toFixed(3);
+    rs.setProperty('--ty', cur.y.toFixed(2));
+    const lume = Math.round((1 - Math.min(1, scene.light * 1.6)) * 100) / 100;
+    if (lume !== lastLume) {
+      lastLume = lume;
+      rs.setProperty('--lume', lume);
+    }
+    flashEl.style.opacity = (scene.flash * 0.5).toFixed(3);
 
     tickClock();
     requestAnimationFrame(frame);
   }
   const flashEl = $('#flash');
+  let frameNo = 0;
+  let lastLume = -1;
+
+  // where the clock's front top edge is on screen (rain bounces off it, it hides the sun)
+  const cornerL = $('#cornerL'),
+    cornerR = $('#cornerR'),
+    frontFace = $('.face.front');
+  function readHousing() {
+    if (object.classList.contains('turned')) {
+      const r = frontFace.getBoundingClientRect();
+      scene.setHousing({ rect: r, p1: { x: r.left + r.width * 0.06, y: r.top }, p2: { x: r.right - r.width * 0.06, y: r.top } });
+      return;
+    }
+    const a = cornerL.getBoundingClientRect(),
+      b = cornerR.getBoundingClientRect();
+    scene.setHousing({ rect: frontFace.getBoundingClientRect(), p1: { x: a.left, y: a.top }, p2: { x: b.left, y: b.top } });
+  }
+
+  // snow settles on the clock while it snows, and melts away after
+  var snow = 0;
+  const snowPath = $('#snowPath');
+  (function buildSnow() {
+    const pts = [];
+    const N = 34;
+    for (let i = 0; i <= N; i++) {
+      const u = i / N;
+      const taper = Math.min(1, Math.min(u, 1 - u) / 0.09);
+      const h = (0.62 + 0.25 * Math.sin(u * 17.3) * Math.sin(u * 5.1 + 1) + Math.random() * 0.13) * Math.pow(taper, 0.7);
+      pts.push([u * 200, 20 - h * 19]);
+    }
+    let d = 'M0 20 L' + pts[0][0] + ' ' + pts[0][1];
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, y0] = pts[i - 1],
+        [x1, y1] = pts[i];
+      d += ` Q${x0.toFixed(1)} ${y0.toFixed(1)} ${((x0 + x1) / 2).toFixed(1)} ${((y0 + y1) / 2).toFixed(1)}`;
+    }
+    d += ' L200 20 Z';
+    snowPath.setAttribute('d', d);
+  })();
+  function updateSnow(dt) {
+    const w = scene.w;
+    const target = w.kind === 'snow' ? 0.35 + w.intensity * 0.65 : 0;
+    const rate = target > snow ? 0.03 + w.intensity * 0.05 : 0.025;
+    snow = target > snow ? Math.min(target, snow + rate * dt) : Math.max(target, snow - rate * dt);
+    rs.setProperty('--snow', snow.toFixed(3));
+  }
+  const rs = document.documentElement.style;
 
   /* Flip to the back --------------------------------------------------------------- */
   function turn() {
@@ -440,10 +501,48 @@
 
   window.__flipclock = { hours, minutes, seconds, board, scene }; // handy for tinkering in devtools
 
+  /* Opening: the clock swings in, the cards spin up to the time --------------- */
+  function intro() {
+    const stage = $('#stage');
+    document.body.classList.remove('intro');
+    if (reduce) return;
+    stage.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-out' });
+    object.animate(
+      [
+        { transform: 'translateY(calc(var(--u) * 14)) translateZ(calc(var(--u) * -60)) rotateX(68deg) rotateY(-24deg)' },
+        { transform: 'none' },
+      ],
+      { duration: 2100, easing: 'cubic-bezier(.16,1,.3,1)' }
+    );
+    const spin = (card, final, n, delay) => {
+      for (let i = 0; i < n; i++) setTimeout(() => card.set(String(Math.floor(Math.random() * 90 + 10)), { duration: 150 }), delay + i * 110);
+      setTimeout(() => {
+        card.set(final(), { duration: 700 });
+      }, delay + n * 110);
+    };
+    const now = () => {
+      const d = new Date();
+      let h = d.getHours();
+      if (settings.h12) h = h % 12 || 12;
+      return { h: settings.h12 ? String(h) : pad(h), m: pad(d.getMinutes()) };
+    };
+    introBusy = true;
+    hours.set('  ', { instant: true });
+    minutes.set('  ', { instant: true });
+    spin(hours, () => now().h, 7, 500);
+    spin(minutes, () => now().m, 9, 650);
+    setTimeout(() => {
+      introBusy = false;
+      last = {};
+      last.m = '__';
+    }, 650 + 10 * 110 + 760);
+  }
+  let introBusy = false;
+
   /* Start ------------------------------------------------------------------------------------ */
   applySettings();
-  updateDate(new Date());
   tickClock();
+  intro();
   applyScene();
   buildMessages();
   showNextMessage(true);

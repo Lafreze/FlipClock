@@ -12,20 +12,24 @@
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
-<body data-material="graphite">
+<body data-material="graphite" class="intro">
   <div class="sky" aria-hidden="true"></div>
   <canvas id="weather" aria-hidden="true"></canvas>
-  <div class="flash" id="flash" aria-hidden="true"></div>
-  <div class="grain" aria-hidden="true"></div>
 
   <main class="stage" id="stage">
     <div class="floor-shadow" id="floorShadow" aria-hidden="true"></div>
     <div class="rig" id="rig">
       <div class="object" id="object" role="button" tabindex="0" aria-label="翻转时钟，查看天气详情">
         <div class="slices" id="slices" aria-hidden="true"></div>
+        <div class="snowtop" aria-hidden="true"></div>
+        <svg class="snowcap" id="snowcap" viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden="true">
+          <defs><linearGradient id="snowFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#eef2f8"/><stop offset="1" stop-color="#cfd8e6"/></linearGradient></defs>
+          <path id="snowPath" fill="url(#snowFill)"/>
+        </svg>
 
         <section class="face front" aria-label="当前时间">
           <div class="sheen" aria-hidden="true"></div>
+          <i class="corner tl" id="cornerL" aria-hidden="true"></i><i class="corner tr" id="cornerR" aria-hidden="true"></i>
           <div class="tray">
             <div class="cards">
               <div class="card big" id="hours"><span class="meridiem" id="meridiem"></span></div>
@@ -52,11 +56,12 @@
     </div>
   </main>
 
+  <canvas id="front" aria-hidden="true"></canvas>
+  <div class="flash" id="flash" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+
   <footer class="hud">
-    <div class="date">
-      <span class="date-main" id="dateMain"></span>
-      <span class="date-sub" id="dateSub">正在定位…</span>
-    </div>
     <div class="tools" role="toolbar" aria-label="时钟控制">
       <button class="tool" id="flipBtn" title="翻面（T）" aria-label="翻面">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.7"/><path d="M20 4v4.7h-4.7"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15.3"/><path d="M4 20v-4.7h4.7"/></svg>
@@ -113,6 +118,7 @@
         <button class="link" id="autoBtn">按网络自动定位</button>
       </div>
       <p class="loc-status" id="locStatus"></p>
+      <p class="loc-current" id="locCurrent"></p>
     </div>
     <p class="keys"><kbd>F</kbd>全屏 <kbd>T</kbd>翻面 <kbd>M</kbd>换材质 <kbd>W</kbd>换天气</p>
   </aside>
